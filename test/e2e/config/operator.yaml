@@ -129,6 +129,11 @@ variables:
   RANCHER_STABLE_PATH: "rancher-prime/rancher"
   RANCHER_STABLE_URL: "https://charts.rancher.com/server-charts/prime"
   TURTLES_PROVIDERS_STABLE_PATH: "oci://registry.rancher.com/rancher/charts/rancher-turtles-providers"
+  # Stable Rancher community repository used by the community to Prime chart upgrade test, which installs the latest
+  # stable patch release of the minor preceding the resolved Rancher head version.
+  RANCHER_COMMUNITY_STABLE_REPO_NAME: "rancher-stable"
+  RANCHER_COMMUNITY_STABLE_PATH: "rancher-stable/rancher"
+  RANCHER_COMMUNITY_STABLE_URL: "https://releases.rancher.com/server-charts/stable"
   RANCHER_HOSTNAME: "localhost"
   RANCHER_REPLICAS: 1
   RANCHER_PASSWORD: "rancheradmin"

@@ -180,6 +180,10 @@ const (
 
 	TurtlesProvidersStablePathVar = "TURTLES_PROVIDERS_STABLE_PATH"
 
+	RancherCommunityStableRepoNameVar = "RANCHER_COMMUNITY_STABLE_REPO_NAME"
+	RancherCommunityStablePathVar     = "RANCHER_COMMUNITY_STABLE_PATH"
+	RancherCommunityStableURLVar      = "RANCHER_COMMUNITY_STABLE_URL"
+
 	ArtifactsFolderVar     = "ARTIFACTS_FOLDER"
 	UseExistingClusterVar  = "USE_EXISTING_CLUSTER"
 	HelmBinaryPathVar      = "HELM_BINARY_PATH"
