@@ -24,6 +24,8 @@ jobs:
         include:
           - name: Generic
             suites: test/e2e/suites/chart-upgrade test/e2e/suites/capiprovider
+          - name: CommunityUpgrade
+            suites: test/e2e/suites/chart-upgrade-community
           - name: Provisioning
             suites: test/e2e/suites/rancher-managed-fleet
     steps:
