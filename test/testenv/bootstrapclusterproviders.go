@@ -88,7 +88,19 @@ func KindWithExtraPortMappingsBootstrapCluster(ctx context.Context, config *clus
 }
 
 // BuildKindImage is a function that builds a local kindest/node image for an arbitrary k8s version.
+// The build is skipped if the image already exists locally, since it is built from the release of the same version.
 func BuildKindImage(ctx context.Context, version string) {
+	image := fmt.Sprintf("kindest/node:%s", version)
+
+	inspectImage := turtlesframework.RunCommand(ctx, turtlesframework.RunCommandInput{
+		Command: "docker",
+		Args:    []string{"image", "inspect", image},
+	})
+	if inspectImage.Error == nil && inspectImage.ExitCode == 0 {
+		By(fmt.Sprintf("Reusing existing %s image", image))
+		return
+	}
+
 	Eventually(func() error {
 		kindBuildImage := turtlesframework.RunCommand(ctx, turtlesframework.RunCommandInput{
 			Command: "kind",
@@ -96,7 +108,7 @@ func BuildKindImage(ctx context.Context, version string) {
 				"build",
 				"node-image",
 				"--type", "release",
-				"--image", fmt.Sprintf("kindest/node:%s", version),
+				"--image", image,
 				version,
 			},
 		})
