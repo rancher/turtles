@@ -34,7 +34,7 @@ RANCHER_CONFIG_NS="cattle-system"
 RANCHER_CONFIG_NAME="rancher-config"
 
 # Labels
-MIGRATION_LABEL="migration.fleet.cattle.io/upgrade-2.14=true"
+MIGRATION_LABEL="migration.fleet.cattle.io/caapf-migration=true"
 CAAPF_MANAGED_LABEL="migration.fleet.cattle.io/caapf-managed=true"
 PAUSE_LABEL="migration.fleet.cattle.io/paused=true"
 MIGRATED_CG_LABEL="migration.fleet.cattle.io/from-caapf=true"
@@ -108,7 +108,7 @@ release_caapf_field_ownership() {
 }
 
 if [ "$PHASE" == "pre" ]; then
-    log "Starting pre-upgrade phase for Rancher 2.14..."
+    log "Starting pre-upgrade phase..."
 
     # CAAPF clusters in fleet-default or fleet-local cannot be migrated: their Fleet cluster and
     # ClusterGroups already live in the namespace Rancher uses. Abort before changing anything.
@@ -589,7 +589,7 @@ EOF
 apiVersion: fleet.cattle.io/v1alpha1
 kind: BundleNamespaceMapping
 metadata:
-  name: migration-mapping-2-14
+  name: caapf-migration-mapping
   namespace: $NS
 bundleSelector:
   matchLabels:
