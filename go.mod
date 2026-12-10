@@ -1,6 +1,6 @@
 module github.com/rancher/turtles
 
-go 1.27.4
+go 1.27.5
 
 ignore (
 	./hack/tools/krew
