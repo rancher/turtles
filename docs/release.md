@@ -12,8 +12,7 @@ We maintain 3 release branches for Turtles, one for each of the minor versions o
 
 - [Create a new tag for the release](#create-a-new-tag-for-the-release)
 - [Write release description for non-developers](#write-release-description-for-non-developers)
-- [Update `rancher/charts` repository](#update-ranchercharts-repository)
-- [Update `rancher/rancher` repository](#update-rancherrancher-repository)
+- [Update `rancher/charts` and `rancher/rancher` repositories](#update-ranchercharts-and-rancherrancher-repositories)
 - [Release providers chart](#release-providers-chart)
 - [Rancher Turtles Community Documentation](#rancher-turtles-community-documentation) (required only when cutting minor/major versions)
 - [Create a JIRA ticket for syncing Turtles Community Docs with Product Docs](#create-a-jira-ticket-for-syncing-turtles-community-docs-with-product-docs) (required only when cutting minor/major versions)
@@ -88,49 +87,25 @@ Once the full list of commits is automatically generated, it must be truncated a
 
 Refer to the [release notes guide](./release-notes.md) to find a reference of how release notes are structured, including a reusable template.
 
-### Update `rancher/charts` repository
+### Update `rancher/charts` and `rancher/rancher` repositories
 
-**Warning**: Before updating `rancher/charts` repository, ensure that the previous [step](#create-a-new-tag-for-the-release) has created a new GitHub release for the tag. This release must include the Helm chart archive file in its assets (typically named `rancher-turtles-${RELEASE_TAG}.tgz`).
+**Warning**: Before staging the chart, ensure that the GitHub release of the tag is published (a prerelease is fine, a draft is not).
 
-This part of the release is automated via a GitHub Actions workflow that needs to be invoked manually from GitHub. To invoke it, navigate to the [workflow](https://github.com/rancher/turtles/actions/workflows/release-against-charts.yml), select the option `Run workflow` from the UI and pass the following parameters:
+Navigate to the [workflow](https://github.com/rancher/turtles/actions/workflows/stage-charts.yaml), select `Run workflow` and pass:
 
-- Use workflow from: Branch: main
-  This parameter should be set to the release branch that was used for creating the tag, for example `release/v0.25`. Using `main` branch may also work but using the release branch is safer, in case there are differences in the release workflows between these branches.
-- Submit PR against the following rancher/charts branch (e.g. dev-v2.12): dev-v2.12
-  This must be set to the `rancher/charts` branch that needs to be updated, with the new Turtles release. `dev-v2.12` is used for Rancher 2.12.x, `dev-v2.13` is used for Rancher 2.13.x and so on.
-- Previous Turtles version (e.g. v0.23.0-rc.0)
-  This is self explanatory, the value must be set to the previous Turtles version, for example `v0.25.1-rc.0`.
-- New Turtles version (e.g. v0.23.0)
-  This is self explanatory, the value must be set to the new Turtles version, for example `v0.25.1-rc.1`
-- Set 'true' to bump chart major version when the Turtles minor version increases (e.g., v0.20.0 -> v0.21.0-rc.0). Default: false
-  This is self explanatory, the values should be set to `true` when bumping the Turtles minor version, otherwise it should be set to `false`.
+- Use workflow from: Branch: `main` (the workflow only runs from `main`, whatever the release branch of the tag)
+- The tag to stage: the new Turtles tag, for example `v0.28.1-rc.0`
 
-Once this workflow has finished, a new PR should have been created in the `rancher/charts` repository that updates the selected branch with the new Turtles version. Here's an example [PR](https://github.com/rancher/charts/pull/6294) from a previous run against the `dev-v2.13` branch. You need to review and merge this PR before proceeding to the next step.
+The run summary shows the chart version, for example `111.0.1+up0.28.1-rc.0`.
 
-### Update `rancher/rancher` repository
+Everything after this is automatic. Check each step:
 
-**Warning**: Before updating `rancher/rancher` repository, ensure that the PR generated from the previous [step](#update-ranchercharts-repository) has been merged.
+1. A [`[staging] ship rancher-turtles` PR](https://github.com/rancher/charts/pulls?q=is%3Apr+base%3Astaging+%22ship+rancher-turtles%22) is opened in `rancher/charts` and merged once the Audit check passes.
+2. A [`Bump chart references` PR](https://github.com/rancher/rancher-assets/pulls?q=is%3Apr+%22Bump+chart+references%22) is opened in `rancher/rancher-assets` and merged.
+3. A new [`rancher-assets` release](https://github.com/rancher/rancher-assets/releases) is published.
+4. [`Update rancher-assets to` PRs](https://github.com/rancher/rancher/pulls?q=is%3Apr+%22Update+rancher-assets+to%22) are opened in `rancher/rancher`, one for each branch of the Rancher minor (for example `main` and `release/v2.16`). They update `defaultAssetsImage` and `turtlesVersion` in `build.yaml` and are merged automatically once CI passes.
 
-This part of the release is also automated via a GitHub Actions workflow, that needs to be invoked manually from GitHub. To invoke it, navigate to the [workflow](https://github.com/rancher/turtles/actions/workflows/release-against-rancher.yml), select the option `Run workflow` from the UI and pass the following parameters:
-
-- Use workflow from: Branch: main
-  This parameter should be set to the release branch that was used for creating the tag, for example `release/v0.26`. Using `main` branch may also work but using the release branch is safer, in case there are differences in the release workflows between these branches.
-- Submit PR against the following `rancher/rancher` branch(es) (e.g. `release/v2.15` and possibly `main`) as described below.
-  This must be set to the `rancher/rancher` branch that needs to be updated with the new Turtles release. Before running the workflow, determine which branch(es) to target by checking whether the corresponding Rancher release branch exists (e.g. `release/v2.15` for Turtles `v0.27.x`). The workflow must be run once per target branch. Based on that, follow one of these cases:
-  - The corresponding release branch does not exist yet (e.g. cutting `v0.27.x` RCs and `release/v2.15` hasn't been created yet): run the workflow once, targeting `main` branch only.
-  - The corresponding release branch exists (e.g. `release/v2.15` has been created): run the workflow twice - once targeting `release/v2.15` and once targeting `main`, to keep both branches up to date.
-  - A patch release for a previous minor (e.g. cutting `v0.26.x` while `v0.27.x` series is already active): run the workflow once, targeting 
-  `release/v2.14` only. At this point `main` is already tracking `v0.27.x` and should not be updated with `v0.26.x` changes.
-
-  Note that the Rancher release branch can be created at any point - before, during, or after the RC cycle - so always check whether it exists before running the workflow. If multiple Turtles releases are being cut at the same time (e.g. `v0.27.0-rc.4` and `v0.26.3`), apply the rules above independently for each one.
-- Previous Turtles version (e.g. v0.26.0-rc.0)
-  This is self explanatory, the value must be set to the previous Turtles version, for example `v0.26.1-rc.0`.
-- New Turtles version (e.g. v0.26.0)
-  This is self explanatory, the value must be set to the new Turtles version, for example `v0.26.1-rc.1`.
-- Set 'true' to bump chart major version when the Turtles minor version increases (e.g., v0.26.0 -> v0.27.0-rc.0). Default: false
-  This is self explanatory, the values should be set to `true` when bumping the Turtles minor version, otherwise it should be set to `false`.
-
-Once this workflow has finished, a new PR should have been created in the `rancher/rancher` repository that updates the selected branch with the new Turtles version. You need to review and merge this PR. When this PR gets merged, you will have completed the process of releasing a new version of Turtles and including it in an upcoming version of Rancher.
+The release is done when `turtlesVersion` in `build.yaml` of those `rancher/rancher` branches is the new chart version.
 
 ### Release providers chart
 
