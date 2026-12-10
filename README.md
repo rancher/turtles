@@ -23,7 +23,7 @@ Rancher Turtles is part of Rancher. See the [Rancher setup](https://turtles.docs
 
 Configuration steps, the quickstart guide and the architecture for this project can be found in our [documentation](https://turtles.docs.rancher.com).
 
-See [release workflows](docs/release-automation-workflows.md) for details on how Rancher Turtles can be released against `rancher/rancher` and `rancher/charts`.
+See the [release process](docs/release.md) for details on how Rancher Turtles is released.
 
 ## How to contribute?
 
