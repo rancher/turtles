@@ -11,7 +11,7 @@ require (
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/drone/envsubst/v2 v2.0.0-20210730161058-179042472c46
 	github.com/go-git/go-git/v5 v5.19.4
-	github.com/onsi/ginkgo/v2 v2.34.0
+	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
 	github.com/rancher/turtles v0.0.0-00010101000000-000000000000
 	golang.org/x/mod v0.43.0
