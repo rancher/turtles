@@ -88,7 +88,7 @@ func processIfClusterNotImported(logger logr.Logger, obj client.Object) bool {
 }
 
 // ClusterWithReadyControlPlane returns a predicate that returns true only if the provided resource is a cluster with a
-// ready control plane.
+// ready control plane, or a cluster being deleted: its deletion must be reconciled whatever the state of its control plane.
 func ClusterWithReadyControlPlane(logger logr.Logger) predicate.Funcs {
 	return predicate.Funcs{
 		UpdateFunc: func(e event.UpdateEvent) bool {
@@ -106,7 +106,8 @@ func ClusterWithReadyControlPlane(logger logr.Logger) predicate.Funcs {
 	}
 }
 
-// processIfClusterReadyControlPlane returns true if the provided object is a cluster and has a ready control plane.
+// processIfClusterReadyControlPlane returns true if the provided object is a cluster and has a ready control plane or is
+// being deleted.
 func processIfClusterReadyControlPlane(logger logr.Logger, obj client.Object) bool {
 	kind := strings.ToLower(obj.GetObjectKind().GroupVersionKind().Kind)
 	log := logger.WithValues("namespace", obj.GetNamespace(), kind, obj.GetName())
@@ -115,6 +116,12 @@ func processIfClusterReadyControlPlane(logger logr.Logger, obj client.Object) bo
 	if !ok {
 		log.V(4).Info("Expected a Cluster but got a different object, will not attempt to map resource", "object", obj)
 		return false
+	}
+
+	// CAPI deletes the control plane early in the cluster deletion: filtering on it here would drop the deletion.
+	if !cluster.DeletionTimestamp.IsZero() {
+		log.V(6).Info("Cluster is being deleted, will attempt to map resource")
+		return true
 	}
 
 	if conditions.IsTrue(cluster, clusterv1.ClusterControlPlaneAvailableCondition) {
