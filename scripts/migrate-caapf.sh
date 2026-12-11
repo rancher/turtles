@@ -110,6 +110,23 @@ release_caapf_field_ownership() {
 if [ "$PHASE" == "pre" ]; then
     log "Starting pre-upgrade phase..."
 
+    # CAAPF clusters in fleet-default or fleet-local cannot be migrated: their Fleet cluster and
+    # ClusterGroups already live in the namespace Rancher uses. Abort before changing anything.
+    discover_caapf_clusters
+    UNSUPPORTED_FOUND=false
+    for ITEM in "${CAAPF_CLUSTERS[@]}"; do
+        OLD_NS=$(echo "$ITEM" | cut -d'/' -f1)
+        CAPI_NAME=$(echo "$ITEM" | cut -d'/' -f3)
+        if [[ "$OLD_NS" == "fleet-default" || "$OLD_NS" == "fleet-local" ]]; then
+            log "ERROR: CAPI cluster $OLD_NS/$CAPI_NAME is in $OLD_NS, which the migration script does not support."
+            UNSUPPORTED_FOUND=true
+        fi
+    done
+    if [ "$UNSUPPORTED_FOUND" = "true" ]; then
+        log "Aborting pre-upgrade: no changes were made. See the Limitations section of the CAAPF migration documentation."
+        exit 1
+    fi
+
     log "Scaling down controllers..."
     for DEPLOY in "rancher-turtles-controller-manager:$TURTLES_NS" "caapf-controller-manager:$CAAPF_NS"; do
         NAME=$(echo "$DEPLOY" | cut -d':' -f1)
