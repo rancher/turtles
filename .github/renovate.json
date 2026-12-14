@@ -52,6 +52,17 @@
         "github>rancher/renovate-config//rancher-2.13#release",
         "local>rancher/turtles//.github/renovate/release-v0.25"
       ]
+    },
+    {
+      "description": "Opt into the shared automerge preset for eligible patch and minor updates.",
+      "matchBaseBranches": [
+        "main",
+        "release/v0.28",
+        "release/v0.27",
+        "release/v0.26",
+        "release/v0.25"
+      ],
+      "extends": ["github>rancher/renovate-config//automerge#release"]
     }
   ]
 }
