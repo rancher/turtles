@@ -220,7 +220,7 @@ const (
 )
 
 const (
-	CAPIVersion = "v1.14.4+turtles.3"
+	CAPIVersion = "v1.14.4+turtles.7"
 )
 
 const (
