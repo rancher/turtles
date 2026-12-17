@@ -24,7 +24,7 @@ require (
 	sigs.k8s.io/cluster-api v1.14.4
 	sigs.k8s.io/cluster-api-operator v0.30.1
 	sigs.k8s.io/cluster-api-operator/test v0.30.1
-	sigs.k8s.io/cluster-api/api v1.14.4
+	sigs.k8s.io/cluster-api/api v1.15.0
 	sigs.k8s.io/cluster-api/test v1.14.4
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/kind v0.33.0
@@ -158,7 +158,7 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	k8s.io/apiserver v0.37.4 // indirect
-	k8s.io/cluster-bootstrap v0.37.1 // indirect
+	k8s.io/cluster-bootstrap v0.37.3 // indirect
 	k8s.io/component-base v0.37.4 // indirect
 	k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad // indirect
 	k8s.io/streaming v0.37.4 // indirect
