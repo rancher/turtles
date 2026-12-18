@@ -21,7 +21,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -66,7 +65,7 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 	BeforeEach(func() {
 		var err error
 
-		ns, err = testEnv.CreateNamespace(ctx, "commonns")
+		ns, err = testEnv.CreateNamespace(ctx, "commons")
 		Expect(err).ToNot(HaveOccurred())
 		ns.Labels = map[string]string{
 			turtlesv1.LabelRancherAutoImport: "true",
@@ -196,16 +195,14 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 	It("should reconcile a CAPI cluster when control plane not ready", func() {
 		Expect(cl.Create(ctx, capiCluster)).To(Succeed())
 
-		Eventually(ctx, func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster doesn't exist, and set finalizers", func() {
@@ -227,55 +224,49 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(cl.Status().Update(ctx, capiCluster)).To(Succeed())
 
 		// First reconcile to trigger rancher cluster creation
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 
 		// Wait for rancher cluster to be created and create namespace immediately
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
 		// Create namespace for the cluster immediately
-		_, err := testEnv.CreateNamespaceWithName(ctx, cluster.Name)
+		_, err = testEnv.CreateNamespaceWithName(ctx, cluster.Name)
 		Expect(err).ToNot(HaveOccurred())
 
 		// Now continue with reconciliation
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
+		_, err = r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
 
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
-			g.Expect(rancherClusters.Items[0].Labels).To(HaveKeyWithValue(testLabel, testLabelVal))
-			g.Expect(rancherClusters.Items[0].Labels).ToNot(HaveKey(testCapiLabel))
-			g.Expect(rancherClusters.Items[0].Labels).ToNot(HaveKey(testRancherLabel))
-			g.Expect(rancherClusters.Items[0].Annotations).To(HaveKey(turtlesannotations.NoCreatorRBACAnnotation))
-			g.Expect(rancherClusters.Items[0].Annotations).To(HaveKey(turtlesannotations.ImportedClusterVersionManagementAnnotation))
-			value := rancherClusters.Items[0].Annotations[turtlesannotations.ImportedClusterVersionManagementAnnotation]
-			g.Expect(value).To(Equal("false"), "imported-cluster-version-management must be disabled")
-			g.Expect(rancherClusters.Items[0].Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
+		Expect(rancherClusters.Items[0].Labels).To(HaveKeyWithValue(testLabel, testLabelVal))
+		Expect(rancherClusters.Items[0].Labels).ToNot(HaveKey(testCapiLabel))
+		Expect(rancherClusters.Items[0].Labels).ToNot(HaveKey(testRancherLabel))
+		Expect(rancherClusters.Items[0].Annotations).To(HaveKey(turtlesannotations.NoCreatorRBACAnnotation))
+		Expect(rancherClusters.Items[0].Annotations).To(HaveKey(turtlesannotations.ImportedClusterVersionManagementAnnotation))
+		value := rancherClusters.Items[0].Annotations[turtlesannotations.ImportedClusterVersionManagementAnnotation]
+		Expect(value).To(Equal("false"), "imported-cluster-version-management must be disabled")
+		Expect(rancherClusters.Items[0].Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
 
-			g.Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).ToNot(HaveOccurred())
-			g.Expect(capiCluster.Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
-		}).Should(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).ToNot(HaveOccurred())
+		Expect(capiCluster.Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster doesn't exist and annotation is set on the namespace", func() {
@@ -284,19 +275,17 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(cl.Status().Update(ctx, capiCluster)).To(Succeed())
 
 		// Reconcile and wait for rancher cluster to be created
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 
 		Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
 	})
@@ -317,10 +306,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 
 		// Wait for rancher cluster to be created and create namespace immediately
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
@@ -330,20 +317,18 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		// Continue with further reconciliation to check fleet annotation
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
+		_, err = r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
 
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
-			g.Expect(rancherClusters.Items[0].Annotations).ToNot(HaveKey(turtlesannotations.ExternalFleetAnnotation))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
+		Expect(rancherClusters.Items[0].Annotations).ToNot(HaveKey(turtlesannotations.ExternalFleetAnnotation))
 	})
 
 	It("should clear the external fleet annotation", func() {
@@ -362,10 +347,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 
 		// Wait for rancher cluster to be created and create namespace immediately
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
@@ -375,30 +358,26 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		// Simulate a cluster previously managed by CAAPF
-		Eventually(func(g Gomega) {
-			g.Expect(cl.Get(ctx, client.ObjectKeyFromObject(&cluster), &cluster)).To(Succeed())
-			if cluster.Annotations == nil {
-				cluster.Annotations = map[string]string{}
-			}
-			cluster.Annotations[turtlesannotations.ExternalFleetAnnotation] = trueValue
-			g.Expect(cl.Update(ctx, &cluster)).To(Succeed())
-		}).Should(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(&cluster), &cluster)).To(Succeed())
+		if cluster.Annotations == nil {
+			cluster.Annotations = map[string]string{}
+		}
+		cluster.Annotations[turtlesannotations.ExternalFleetAnnotation] = trueValue
+		Expect(cl.Update(ctx, &cluster)).To(Succeed())
 
 		// Continue with further reconciliation to check fleet annotation is removed
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
+		_, err = r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
 
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
-			g.Expect(rancherClusters.Items[0].Annotations).To(Not(HaveKey(turtlesannotations.ExternalFleetAnnotation)))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
+		Expect(rancherClusters.Items[0].Annotations).To(Not(HaveKey(turtlesannotations.ExternalFleetAnnotation)))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster exists, and have finalizers set", func() {
@@ -417,11 +396,9 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Finalizers).ToNot(ContainElement(managementv3.CapiClusterFinalizer))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Finalizers).ToNot(ContainElement(managementv3.CapiClusterFinalizer))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
@@ -434,41 +411,39 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		token.Status.ManifestURL = server.URL
 		Expect(cl.Status().Update(ctx, token)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
+		_, err = r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
 
-			objs, err := manifestToObjects(strings.NewReader(sampleTemplate))
-			g.Expect(err).ToNot(HaveOccurred())
+		objs, err := manifestToObjects(strings.NewReader(sampleTemplate))
+		Expect(err).ToNot(HaveOccurred())
 
-			for _, obj := range objs {
-				u, err := runtime.DefaultUnstructuredConverter.ToUnstructured(obj)
-				g.Expect(err).ToNot(HaveOccurred())
+		for _, obj := range objs {
+			u, err := runtime.DefaultUnstructuredConverter.ToUnstructured(obj)
+			Expect(err).ToNot(HaveOccurred())
 
-				unstructuredObj := &unstructured.Unstructured{}
-				unstructuredObj.SetUnstructuredContent(u)
-				unstructuredObj.SetGroupVersionKind(obj.GetObjectKind().GroupVersionKind())
+			unstructuredObj := &unstructured.Unstructured{}
+			unstructuredObj.SetUnstructuredContent(u)
+			unstructuredObj.SetGroupVersionKind(obj.GetObjectKind().GroupVersionKind())
 
-				g.Expect(cl.Get(ctx, client.ObjectKey{
-					Namespace: unstructuredObj.GetNamespace(),
-					Name:      unstructuredObj.GetName(),
-				}, unstructuredObj)).To(Succeed())
+			Expect(cl.Get(ctx, client.ObjectKey{
+				Namespace: unstructuredObj.GetNamespace(),
+				Name:      unstructuredObj.GetName(),
+			}, unstructuredObj)).To(Succeed())
 
-			}
+		}
 
-			g.Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).ToNot(HaveOccurred())
-			g.Expect(capiCluster.Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).ToNot(HaveOccurred())
+		Expect(capiCluster.Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
 
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
-			g.Expect(rancherClusters.Items[0].Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
-		}, 10*time.Second).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Name).To(ContainSubstring("c-"))
+		Expect(rancherClusters.Items[0].Finalizers).To(ContainElement(managementv3.CapiClusterFinalizer))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster exists but cluster name not set", func() {
@@ -477,26 +452,22 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(cl.Status().Update(ctx, capiCluster)).To(Succeed())
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
 		_, err := testEnv.CreateNamespaceWithName(ctx, cluster.Name)
 		Expect(err).ToNot(HaveOccurred())
 
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster exists and agent is deployed", func() {
@@ -506,10 +477,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
@@ -551,10 +520,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
@@ -567,16 +534,14 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		token.Status.ManifestURL = server.URL
 		Expect(cl.Status().Update(ctx, token)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 	})
 
 	It("should clear the external fleet annotation on an already imported cluster", func() {
@@ -596,10 +561,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		// Simulate a cluster previously managed by CAAPF
 		rancherCluster.Annotations[turtlesannotations.ExternalFleetAnnotation] = trueValue
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
-		Eventually(ctx, func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 		Expect(cluster.Annotations).To(HaveKey(turtlesannotations.ExternalFleetAnnotation))
@@ -613,19 +576,17 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		token.Status.ManifestURL = server.URL
 		Expect(cl.Status().Update(ctx, token)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
+		_, err = r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
 
-			rancherCluster := cluster.DeepCopy()
-			g.Expect(cl.Get(ctx, client.ObjectKeyFromObject(&cluster), rancherCluster)).To(Succeed())
-			g.Expect(rancherCluster.Annotations).To(Not(HaveKey(turtlesannotations.ExternalFleetAnnotation)))
-		}, 5*time.Second).Should(Succeed())
+		rancherCluster := cluster.DeepCopy()
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(&cluster), rancherCluster)).To(Succeed())
+		Expect(rancherCluster.Annotations).To(Not(HaveKey(turtlesannotations.ExternalFleetAnnotation)))
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster exists and a cluster registration token does not exist", func() {
@@ -643,10 +604,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
@@ -655,17 +614,15 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		_, err := testEnv.CreateNamespaceWithName(ctx, cluster.Name)
 		Expect(err).ToNot(HaveOccurred())
 
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-			g.Expect(cl.Get(ctx, client.ObjectKeyFromObject(clusterRegistrationToken), clusterRegistrationToken)).ToNot(HaveOccurred())
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(clusterRegistrationToken), clusterRegistrationToken)).ToNot(HaveOccurred())
 	})
 
 	It("should reconcile a CAPI cluster when rancher cluster exists and registration manifests url is empty", func() {
@@ -677,10 +634,8 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Create(ctx, rancherCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
 		cluster := rancherClusters.Items[0]
 		Expect(cluster.Name).To(ContainSubstring("c-"))
 
@@ -690,16 +645,14 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(cl.Create(ctx, clusterRegistrationToken)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 	})
 
 	It("should have custom description on the imported rancher cluster", func() {
@@ -711,22 +664,18 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		setControlPlaneReady(capiCluster)
 		Expect(cl.Status().Update(ctx, capiCluster)).To(Succeed())
 
-		Eventually(func(g Gomega) {
-			res, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
-		}).Should(Succeed())
+		res, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(Equal(defaultRequeueDuration))
 
-		Eventually(func(g Gomega) {
-			g.Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
-			g.Expect(rancherClusters.Items).To(HaveLen(1))
-			g.Expect(rancherClusters.Items[0].Spec.Description).To(Equal(description))
-		}).Should(Succeed())
+		Expect(cl.List(ctx, rancherClusters, selectors...)).ToNot(HaveOccurred())
+		Expect(rancherClusters.Items).To(HaveLen(1))
+		Expect(rancherClusters.Items[0].Spec.Description).To(Equal(description))
 	})
 
 	It("should remove the rancher cluster finalizer when the CAPI cluster is already marked as imported", func() {
@@ -744,15 +693,13 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 
 		Expect(cl.Get(ctx, client.ObjectKeyFromObject(rancherCluster), rancherCluster)).ToNot(HaveOccurred())
 
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(rancherCluster), rancherCluster))).To(BeTrue())
-		}).Should(Succeed())
+		_, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(rancherCluster), rancherCluster))).To(BeTrue())
 	})
 })
