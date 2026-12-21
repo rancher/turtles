@@ -36,6 +36,7 @@ import (
 	operatorv1 "sigs.k8s.io/cluster-api-operator/api/v1alpha2"
 	"sigs.k8s.io/cluster-api-operator/controller"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	runtimev1 "sigs.k8s.io/cluster-api/api/runtime/v1beta2"
 	clusterctlv1 "sigs.k8s.io/cluster-api/cmd/clusterctl/api/v1alpha3"
 	configclient "sigs.k8s.io/cluster-api/cmd/clusterctl/client/config"
 	"sigs.k8s.io/cluster-api/cmd/clusterctl/client/repository"
@@ -171,6 +172,7 @@ func (r *CAPIProviderReconciler) BuildWithManager(ctx context.Context, mgr ctrl.
 
 	r.DeletePhases = []controller.PhaseFn{
 		r.waitForClusterctlConfigUpdate,
+		r.deleteExtensionConfigs,
 		rec.Delete,
 	}
 
@@ -625,6 +627,33 @@ func (r *CAPIProviderReconciler) addAzureServiceOperatorFix(ctx context.Context)
 	}
 
 	log.Info("ASO Service successfully patched")
+
+	return &controller.Result{}, nil
+}
+
+func (r *CAPIProviderReconciler) deleteExtensionConfigs(ctx context.Context) (*controller.Result, error) {
+	log := ctrl.LoggerFrom(ctx)
+
+	capiProvider, ok := r.Provider.(*turtlesv1.CAPIProvider)
+	if !ok {
+		return &controller.Result{}, nil
+	}
+
+	if capiProvider.Spec.Type != turtlesv1.RuntimeExtension {
+		return &controller.Result{}, nil
+	}
+
+	log.Info("Deleting extensionconfigs")
+
+	matchLabels := client.MatchingLabels{
+		clusterv1.ProviderNameLabel:  capiProvider.Spec.Type.ToName() + capiProvider.ProviderName(),
+		clusterctlv1.ClusterctlLabel: "",
+	}
+
+	err := r.DeleteAllOf(ctx, &runtimev1.ExtensionConfig{}, matchLabels)
+	if err != nil {
+		return &controller.Result{}, err
+	}
 
 	return &controller.Result{}, nil
 }
