@@ -23,6 +23,16 @@
       "enabled": false
     },
     {
+      "description": "Ignore major and minor bumps of the core CAPI modules. These bumps must be done manually.",
+      "matchPackageNames": [
+        "sigs.k8s.io/cluster-api",
+        "sigs.k8s.io/cluster-api/api",
+        "sigs.k8s.io/cluster-api/test"
+      ],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
       "description": "release/v0.28 ships with Rancher 2.16. Limit updates to vulnerability fixes via the shared Rancher config, then apply Turtles-specific constraints.",
       "matchBaseBranches": ["release/v0.28"],
       "extends": [
