@@ -1,0 +1,90 @@
+name: Copy provider images to the staging registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The branch or tag whose providers chart lists the images to copy, such as v0.28.0"
+        required: true
+        default: main
+        type: string
+      dry-run:
+        description: "Only list the images that would be copied"
+        default: false
+        type: boolean
+
+permissions: {}
+
+env:
+  SOURCE_REGISTRY: registry.suse.com
+  CHART_PATH: charts/rancher-turtles-providers/Chart.yaml
+
+jobs:
+  copy-images:
+    name: Copy the images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # to read vault secrets
+    steps:
+      - name: Checkout the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Read Vault secrets
+        uses: rancher-eio/read-vault-secrets@0da85151ad1f19ed7986c41587e45aac1ace74b6
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/rancher-prime-stg-registry/credentials registry | STAGE_REGISTRY ;
+            secret/data/github/repo/${{ github.repository }}/rancher-prime-stg-registry/credentials username | STAGE_REGISTRY_USERNAME ;
+            secret/data/github/repo/${{ github.repository }}/rancher-prime-stg-registry/credentials password | STAGE_REGISTRY_PASSWORD ;
+
+      - name: Copy the images
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+
+          images=$(yq '.annotations."helm.sh/images" | from_yaml | .[].image' "$CHART_PATH")
+          if [ -z "$images" ]; then
+            echo "::error::No images found in the helm.sh/images annotation of $CHART_PATH"
+            exit 1
+          fi
+
+          for image in $images; do
+            if ! [[ "$image" =~ ^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
+              echo "::error::Unexpected image reference: $image"
+              exit 1
+            fi
+          done
+
+          dest_creds="${STAGE_REGISTRY_USERNAME}:${STAGE_REGISTRY_PASSWORD}"
+          failed=0
+          for image in $images; do
+            src="docker://${SOURCE_REGISTRY}/${image}"
+            dst="docker://${STAGE_REGISTRY}/${image}"
+
+            if dst_raw=$(skopeo inspect --raw --creds "$dest_creds" "$dst" 2>"$RUNNER_TEMP/inspect.err"); then
+              if [ "$(skopeo inspect --raw "$src")" = "$dst_raw" ]; then
+                echo "Skipping ${image}: already in the staging registry"
+              else
+                echo "::error::${image} is in the staging registry with different content: not overwriting"
+                failed=1
+              fi
+              continue
+            fi
+            if ! grep -qiE 'manifest unknown|name unknown|not found' "$RUNNER_TEMP/inspect.err"; then
+              echo "::error::Could not check ${image} in the staging registry: $(cat "$RUNNER_TEMP/inspect.err")"
+              failed=1
+              continue
+            fi
+
+            echo "Copying ${src} -> ${dst}"
+            if [ "$DRY_RUN" != "true" ]; then
+              skopeo copy --all --preserve-digests --dest-creds "$dest_creds" "$src" "$dst"
+            fi
+          done
+
+          exit "$failed"
