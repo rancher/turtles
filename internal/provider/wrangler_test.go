@@ -264,29 +264,41 @@ var _ = Describe("Inject ExtensionConfig CA bundle", func() {
 	It("Should inject the base64 encoded wrangler certificate into the ExtensionConfig caBundle", func() {
 		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig, service, secret).Build()
 
-		res, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		res, eventualRequeue, err := InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.RequeueAfter).To(BeZero())
+		Expect(eventualRequeue).To(BeZero())
 		Expect(getCABundle(cl, extensionConfig.GetName())).To(Equal(base64.StdEncoding.EncodeToString([]byte("test-certificate"))))
 	})
 
 	It("Should requeue until wrangler generates the certificate Secret", func() {
 		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig, service).Build()
 
-		res, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		res, eventualRequeue, err := InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.RequeueAfter).To(Equal(10 * time.Second))
+		Expect(eventualRequeue).To(BeZero())
+		Expect(getCABundle(cl, extensionConfig.GetName())).To(BeEmpty())
+	})
+
+	It("Should eventually requeue until the service is created", func() {
+		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig).Build()
+
+		res, eventualRequeue, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.RequeueAfter).To(BeZero())
+		Expect(eventualRequeue).To(Equal(5 * time.Second))
 		Expect(getCABundle(cl, extensionConfig.GetName())).To(BeEmpty())
 	})
 
 	It("Should not update the ExtensionConfig when the caBundle is up to date", func() {
 		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig, service, secret).Build()
 
-		_, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		_, _, err := InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		resourceVersion := getExtensionConfig(cl, extensionConfig.GetName()).GetResourceVersion()
 
-		_, err = InjectExtensionConfigCABundle(ctx, cl, provider)
+		_, _, err = InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(getExtensionConfig(cl, extensionConfig.GetName()).GetResourceVersion()).To(Equal(resourceVersion))
 	})
@@ -295,7 +307,7 @@ var _ = Describe("Inject ExtensionConfig CA bundle", func() {
 		otherExtensionConfig := newExtensionConfig("other-extension-provider", "runtime-extension-other")
 		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig, otherExtensionConfig, service, secret).Build()
 
-		_, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		_, _, err := InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(getCABundle(cl, extensionConfig.GetName())).ToNot(BeEmpty())
 		Expect(getCABundle(cl, otherExtensionConfig.GetName())).To(BeEmpty())
@@ -305,7 +317,7 @@ var _ = Describe("Inject ExtensionConfig CA bundle", func() {
 		provider.Spec.Type = turtlesv1.ControlPlane
 		cl := fake.NewClientBuilder().WithScheme(extensionScheme).WithObjects(extensionConfig, service, secret).Build()
 
-		res, err := InjectExtensionConfigCABundle(ctx, cl, provider)
+		res, _, err := InjectExtensionConfigCABundle(ctx, cl, provider)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.RequeueAfter).To(BeZero())
 		Expect(getCABundle(cl, extensionConfig.GetName())).To(BeEmpty())
