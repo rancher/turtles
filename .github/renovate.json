@@ -23,6 +23,16 @@
       "enabled": false
     },
     {
+      "description": "Ignore major and minor bumps of the core CAPI modules. These bumps must be done manually.",
+      "matchPackageNames": [
+        "sigs.k8s.io/cluster-api",
+        "sigs.k8s.io/cluster-api/api",
+        "sigs.k8s.io/cluster-api/test"
+      ],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
       "description": "release/v0.28 ships with Rancher 2.16. Limit updates to vulnerability fixes via the shared Rancher config, then apply Turtles-specific constraints.",
       "matchBaseBranches": ["release/v0.28"],
       "extends": [
@@ -52,6 +62,17 @@
         "github>rancher/renovate-config//rancher-2.13#release",
         "local>rancher/turtles//.github/renovate/release-v0.25"
       ]
+    },
+    {
+      "description": "Opt into the shared automerge preset for eligible patch and minor updates.",
+      "matchBaseBranches": [
+        "main",
+        "release/v0.28",
+        "release/v0.27",
+        "release/v0.26",
+        "release/v0.25"
+      ],
+      "extends": ["github>rancher/renovate-config//automerge#release"]
     }
   ]
 }
