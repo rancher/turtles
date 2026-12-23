@@ -59,7 +59,7 @@ var _ = Describe("[RancherManagedFleet] [GCP] [Kubeadm] Create and delete CAPI c
 			AdditionalTemplateVariables: map[string]string{
 				e2e.GCPImageIDFormattedVar: gcpImageFormatted,
 				e2e.ClusterCIDRVar:         "192.168.0.0/16",
-				e2e.GCPCCMVersionVar:       "v35.1.3",
+				e2e.GCPCCMVersionVar:       "v36.4.9",
 			},
 			AdditionalFleetGitRepos: []turtlesframework.FleetCreateGitRepoInput{
 				{
@@ -104,7 +104,7 @@ var _ = Describe("[RancherManagedFleet] [GCP] [RKE2] Create and delete CAPI clus
 			ValidateFleetAgentWasInstalled: true,
 			AdditionalTemplateVariables: map[string]string{
 				e2e.ClusterCIDRVar:   "192.168.0.0/16",
-				e2e.GCPCCMVersionVar: "v35.1.3",
+				e2e.GCPCCMVersionVar: "v36.4.9",
 			},
 			AdditionalFleetGitRepos: []turtlesframework.FleetCreateGitRepoInput{
 				{

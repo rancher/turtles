@@ -42,7 +42,7 @@ annotations:
     - name: azureserviceoperator
       image: rancher/azureserviceoperator:v2.19.0
     - name: cluster-api-gcp-controller
-      image: rancher/cluster-api-gcp-controller:v1.13.1
+      image: rancher/cluster-api-gcp-controller:v1.14.0
     - name: cluster-api-vsphere-controller
       image: rancher/cluster-api-vsphere-controller:v1.17.0
     - name: cluster-api-provider-rke2-extension
