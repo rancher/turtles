@@ -30,10 +30,12 @@ import (
 	"github.com/rancher/turtles/test/e2e"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	opframework "sigs.k8s.io/cluster-api-operator/test/framework"
 	"sigs.k8s.io/cluster-api/test/framework"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/yaml"
 )
 
@@ -150,6 +152,48 @@ func UpgradeInstallRancherWithGitea(ctx context.Context, input UpgradeInstallRan
 	})
 	input.RancherPatches = append(input.RancherPatches, rancherHookResult.ConfigPatches...)
 
+	// Turtles values have to be in rancher-config before Rancher starts. Rancher installs Turtles as soon as it's up,
+	// and it won't pick up later changes while that install is still pending.
+	if input.TurtlesImageRepo != "" && input.TurtlesImageTag != "" {
+		// Rancher prime (head) chart sets systemDefaultRegistry, which will be added to the turtles e2e image repo.
+		// Must clear `global.cattle.systemDefaultRegistry` on Turtles to use the locally built version.
+		// `use-rancher-default-registry` is disabled so provider images are not pulled from the staging registry, which
+		// may not have mirrored them yet.
+		values := fmt.Sprintf(`image:
+  repository: %s
+  tag: %s
+global:
+  cattle:
+    systemDefaultRegistry: ""
+features:
+  use-rancher-default-registry:
+    enabled: false
+`, input.TurtlesImageRepo, input.TurtlesImageTag)
+
+		// regcred is needed on EKS to pull the e2e test image.
+		// See: framework.CreateDockerRegistrySecret
+		if input.EnvironmentType == e2e.ManagementClusterEnvironmentEKS {
+			values += "imagePullSecrets:\n- regcred\n"
+		}
+
+		By("Setting Turtles values in rancher-config ConfigMap")
+		cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "rancher-config", Namespace: input.RancherNamespace}}
+		_, err := controllerutil.CreateOrPatch(ctx, input.BootstrapClusterProxy.GetClient(), cm, func() error {
+			// Lets the Rancher release adopt the ConfigMap on a fresh install.
+			metav1.SetMetaDataLabel(&cm.ObjectMeta, "app.kubernetes.io/managed-by", "Helm")
+			metav1.SetMetaDataAnnotation(&cm.ObjectMeta, "meta.helm.sh/release-name", "rancher")
+			metav1.SetMetaDataAnnotation(&cm.ObjectMeta, "meta.helm.sh/release-namespace", input.RancherNamespace)
+
+			if cm.Data == nil {
+				cm.Data = map[string]string{}
+			}
+			cm.Data["rancher-turtles"] = values
+
+			return nil
+		})
+		Expect(err).ToNot(HaveOccurred(), "Failed to set Turtles values in rancher-config ConfigMap")
+	}
+
 	// Run helm upgrade with environment variables for system chart controller
 	args := []string{
 		"upgrade", "rancher",
@@ -200,35 +244,6 @@ func UpgradeInstallRancherWithGitea(ctx context.Context, input UpgradeInstallRan
 			Namespace: e2e.RancherNamespace,
 		},
 	}, input.RancherWaitInterval...)
-
-	// Optionally configure image overrides via rancher-config ConfigMap for e2e tests with preloaded images
-	if input.TurtlesImageRepo != "" && input.TurtlesImageTag != "" {
-		// Rancher prime (head) chart sets systemDefaultRegistry, which will be added to the turtles e2e image repo.
-		// Must clear `global.cattle.systemDefaultRegistry` on Turtles to use the locally built version.
-		// `use-rancher-default-registry` is disabled so provider images are not pulled from the staging registry, which
-		// may not have mirrored them yet.
-		values := fmt.Sprintf(`image:\n  repository: %s\n  tag: %s\nglobal:\n  cattle:\n    systemDefaultRegistry: \"\"\nfeatures:\n  use-rancher-default-registry:\n    enabled: false\n`, input.TurtlesImageRepo, input.TurtlesImageTag)
-
-		// regcred is needed on EKS to pull the e2e test image.
-		// See: framework.CreateDockerRegistrySecret
-		if input.EnvironmentType == e2e.ManagementClusterEnvironmentEKS {
-			values += `imagePullSecrets:\n- regcred\n`
-		}
-
-		patch := fmt.Sprintf(`{"data":{"rancher-turtles": "%s"}}`, values)
-
-		By("Patching rancher-config ConfigMap to override Turtles image")
-		patchCmd := exec.Command(
-			"kubectl",
-			"patch", "configmap", "rancher-config",
-			"-n", e2e.RancherNamespace,
-			"--type", "merge",
-			"--patch", patch,
-		)
-		patchCmd.Env = append(os.Environ(), fmt.Sprintf("KUBECONFIG=%s", input.BootstrapClusterProxy.GetKubeconfigPath()))
-		patchOutput, patchErr := patchCmd.CombinedOutput()
-		Expect(patchErr).ToNot(HaveOccurred(), "Failed to patch rancher-config ConfigMap: %s", string(patchOutput))
-	}
 
 	By("Applying additional patches")
 	for _, patch := range input.RancherPatches {
