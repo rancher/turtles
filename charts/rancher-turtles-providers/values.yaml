@@ -405,7 +405,7 @@ images:
       tag: v2.19.0
   infrastructureGCP:
     repository: rancher/cluster-api-gcp-controller
-    tag: v1.13.1
+    tag: v1.14.0
   infrastructureVSphere:
     repository: rancher/cluster-api-vsphere-controller
     tag: v1.17.0
@@ -422,5 +422,5 @@ rancherNamespaces:
   # Additional labels to be added to new namespaces.
   labels: {}
 
-  # Additional annotaitons to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.  
+  # Additional annotations to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.
   annotations: {}
