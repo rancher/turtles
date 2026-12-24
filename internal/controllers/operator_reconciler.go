@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/blang/semver/v4"
 	corev1 "k8s.io/api/core/v1"
@@ -36,9 +37,11 @@ import (
 	operatorv1 "sigs.k8s.io/cluster-api-operator/api/v1alpha2"
 	"sigs.k8s.io/cluster-api-operator/controller"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	runtimev1 "sigs.k8s.io/cluster-api/api/runtime/v1beta2"
 	clusterctlv1 "sigs.k8s.io/cluster-api/cmd/clusterctl/api/v1alpha3"
 	configclient "sigs.k8s.io/cluster-api/cmd/clusterctl/client/config"
 	"sigs.k8s.io/cluster-api/cmd/clusterctl/client/repository"
+	capiutil "sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
 
@@ -171,6 +174,7 @@ func (r *CAPIProviderReconciler) BuildWithManager(ctx context.Context, mgr ctrl.
 
 	r.DeletePhases = []controller.PhaseFn{
 		r.waitForClusterctlConfigUpdate,
+		r.deleteExtensionConfigs,
 		rec.Delete,
 	}
 
@@ -262,6 +266,16 @@ func newCoreProviderToProviderFuncMapForProviderList(cl client.Client) handler.M
 	}
 }
 
+type requeueAfterKey struct{}
+
+func setRequeueAfter(ctx context.Context, requeueAfter time.Duration) {
+	requeueAfterCtx, _ := ctx.Value(requeueAfterKey{}).(*time.Duration)
+
+	if *requeueAfterCtx == 0 || requeueAfter < *requeueAfterCtx {
+		*requeueAfterCtx = requeueAfter
+	}
+}
+
 // Reconcile wraps the upstream Reconcile method.
 func (r *CAPIProviderReconciler) Reconcile(ctx context.Context, provider *turtlesv1.CAPIProvider) (_ reconcile.Result, reterr error) {
 	if !controllerutil.ContainsFinalizer(provider, operatorv1.ProviderFinalizer) && provider.DeletionTimestamp.IsZero() {
@@ -275,9 +289,20 @@ func (r *CAPIProviderReconciler) Reconcile(ctx context.Context, provider *turtle
 		return reconcile.Result{}, patchHelper.Patch(ctx, provider)
 	}
 
-	return r.GenericProviderReconciler.Reconcile(ctx, reconcile.Request{
+	var requeueAfter time.Duration
+
+	ctx = context.WithValue(ctx, requeueAfterKey{}, &requeueAfter)
+
+	result, err := r.GenericProviderReconciler.Reconcile(ctx, reconcile.Request{
 		NamespacedName: client.ObjectKeyFromObject(provider),
 	})
+	if err != nil {
+		return result, err
+	}
+
+	result = capiutil.LowestNonZeroResult(result, ctrl.Result{RequeueAfter: requeueAfter})
+
+	return result, err
 }
 
 func (r *CAPIProviderReconciler) setProviderSpec(ctx context.Context) (*controller.Result, error) {
@@ -319,7 +344,14 @@ func (r *CAPIProviderReconciler) cleanupCertManagerResources(ctx context.Context
 
 func (r *CAPIProviderReconciler) injectExtensionConfigCABundle(ctx context.Context) (*controller.Result, error) {
 	if capiProvider, ok := r.Provider.(*turtlesv1.CAPIProvider); ok {
-		return provider.InjectExtensionConfigCABundle(ctx, r.Client, capiProvider)
+		result, requeueAfter, err := provider.InjectExtensionConfigCABundle(ctx, r.Client, capiProvider)
+		if err != nil {
+			return result, err
+		}
+
+		setRequeueAfter(ctx, requeueAfter)
+
+		return result, err
 	}
 
 	return &controller.Result{}, nil
@@ -625,6 +657,33 @@ func (r *CAPIProviderReconciler) addAzureServiceOperatorFix(ctx context.Context)
 	}
 
 	log.Info("ASO Service successfully patched")
+
+	return &controller.Result{}, nil
+}
+
+func (r *CAPIProviderReconciler) deleteExtensionConfigs(ctx context.Context) (*controller.Result, error) {
+	log := ctrl.LoggerFrom(ctx)
+
+	capiProvider, ok := r.Provider.(*turtlesv1.CAPIProvider)
+	if !ok {
+		return &controller.Result{}, nil
+	}
+
+	if capiProvider.Spec.Type != turtlesv1.RuntimeExtension {
+		return &controller.Result{}, nil
+	}
+
+	log.Info("Deleting extensionconfigs")
+
+	matchLabels := client.MatchingLabels{
+		clusterv1.ProviderNameLabel:  capiProvider.Spec.Type.ToName() + capiProvider.ProviderName(),
+		clusterctlv1.ClusterctlLabel: "",
+	}
+
+	err := r.DeleteAllOf(ctx, &runtimev1.ExtensionConfig{}, matchLabels)
+	if err != nil {
+		return &controller.Result{}, err
+	}
 
 	return &controller.Result{}, nil
 }
