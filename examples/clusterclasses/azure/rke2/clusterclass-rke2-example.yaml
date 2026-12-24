@@ -87,7 +87,7 @@ spec:
         openAPIV3Schema:
           description: "The VM size used by machines."
           type: string
-          default: "Standard_D2s_v3"
+          default: "Standard_D2s_v5"
     - name: rke2CNI
       required: false
       schema:

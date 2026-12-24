@@ -88,7 +88,7 @@ spec:
         openAPIV3Schema:
           description: "The size of the VMs in the node pool"
           type: string
-          default: Standard_D2s_v3
+          default: Standard_D2s_v5
   patches:
     - name: azureASOManagedClusterTemplate
       definitions:
