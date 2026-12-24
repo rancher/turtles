@@ -10,7 +10,7 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/drone/envsubst/v2 v2.0.0-20210730161058-179042472c46
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/onsi/ginkgo/v2 v2.38.0
 	github.com/onsi/gomega v1.46.0
 	github.com/rancher/turtles v0.0.0-00010101000000-000000000000
