@@ -26,7 +26,7 @@ spec:
       namespace: ${TOPOLOGY_NAMESPACE}
     variables:
       - name: location
-        value: ${AZURE_AKS_LOCATION}
+        value: ${AZURE_LOCATION}
       - name: resourceGroup
         value: highlander-e2e-azure-aks
       - name: asoCredentialSecretName
