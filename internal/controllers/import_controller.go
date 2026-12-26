@@ -163,8 +163,10 @@ func (r *CAPIImportReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	// Wait for controlplane to be ready. This should never be false as the predicates
-	// do the filtering.
-	if !conditions.IsTrue(capiCluster, clusterv1.ClusterControlPlaneAvailableCondition) {
+	// do the filtering. A cluster being deleted is not waited for: CAPI deletes its control plane
+	// early, and the deletion handled in reconcile does not need the workload cluster.
+	if capiCluster.DeletionTimestamp.IsZero() &&
+		!conditions.IsTrue(capiCluster, clusterv1.ClusterControlPlaneAvailableCondition) {
 		log.Info("clusters control plane is not ready, requeue")
 		return ctrl.Result{RequeueAfter: defaultRequeueDuration}, nil
 	}

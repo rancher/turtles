@@ -17,6 +17,8 @@ limitations under the License.
 package predicates
 
 import (
+	"time"
+
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -103,6 +105,17 @@ var _ = Describe("ClusterWithReadyControlPlane", func() {
 	It("should return false when cluster does not have ready control plane", func() {
 		result := ClusterWithReadyControlPlane(logger).UpdateFunc(event.UpdateEvent{ObjectNew: capiCluster})
 		Expect(result).To(BeFalse())
+	})
+
+	It("should return true when cluster is being deleted, even without ready control plane", func() {
+		capiCluster.DeletionTimestamp = &metav1.Time{Time: time.Now()}
+		conditions.Set(capiCluster, metav1.Condition{
+			Type:   clusterv1.ClusterControlPlaneAvailableCondition,
+			Status: metav1.ConditionFalse,
+			Reason: "ObjectDeleted",
+		})
+		Expect(ClusterWithReadyControlPlane(logger).UpdateFunc(event.UpdateEvent{ObjectNew: capiCluster})).To(BeTrue())
+		Expect(ClusterWithReadyControlPlane(logger).GenericFunc(event.GenericEvent{Object: capiCluster})).To(BeTrue())
 	})
 })
 
