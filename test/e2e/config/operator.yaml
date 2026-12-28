@@ -35,18 +35,16 @@ variables:
 
   # Kubernetes Configuration
 
+  # KUBERNETES_VERSION_MANAGEMENT is the Kubernetes version of the Rancher management cluster: on kind or EKS.
+  #   - If you set a minor (v1.37), it will resolve the latest available patch for kind.
+  #   - If you set a full version (v1.37.2), it will use it as is for kind.
+  #   - For EKS, the minor is always used, as it automatically selects the patch.
+  # The chart upgrade tests use the minor before it, to satisfy Rancher version constraints.
+  KUBERNETES_VERSION_MANAGEMENT: "v1.37"
+
   # KUBERNETES_VERSION is the Kubernetes version used by default in Kubeadm tests.
   # It will trigger a `kind build node-image` first to ensure version exists.
   KUBERNETES_VERSION: "v1.37.1"
-  # KUBERNETES_MANAGEMENT_VERSION is the Kubernetes version used for the Rancher/CAPI management cluster
-  # It will trigger a `kind build node-image` first to ensure version exists.
-  KUBERNETES_MANAGEMENT_VERSION: "v1.36.1"
-  # EKS_MANAGEMENT_VERSION is is the Kubernetes version used for the Rancher/CAPI management cluster for EKS environment types.
-  # Run: `aws eks describe-cluster-versions`
-  EKS_MANAGEMENT_VERSION: "v1.35.4"
-  # KUBERNETES_MANAGEMENT_VERSION_CHART_UPGRADE is the cluster version used in chart_upgrade.
-  # It must be a Kubernetes version compatible with an older version of Rancher
-  KUBERNETES_MANAGEMENT_VERSION_CHART_UPGRADE: "v1.36.1"
   # KUBERNETES_VERSION_CHART_UPGRADE is the Kubernetes version to provision the initial Cluster in chart_upgrade.
   KUBERNETES_VERSION_CHART_UPGRADE: "v1.36.1"
 

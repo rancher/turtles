@@ -19,7 +19,7 @@ import (
 // It expects the required input parameters to be non-nil.
 func NewEKSClusterProvider(name, version, region string, numWorkers int) bootstrap.ClusterProvider {
 	Expect(name).ToNot(BeEmpty(), "name is required for NewEKSClusterProvider")
-	Expect(version).ToNot(BeEmpty(), "version is required for NewEKSClusterProvider")
+	Expect(version).ToNot(BeEmpty(), "version is required for NewEKSClusterProvider: set KUBERNETES_VERSION_MANAGEMENT")
 	Expect(numWorkers).To(BeNumerically(">", 0), "numWorkers must be greater than 0 for NewEKSClusterProvider")
 	Expect(region).ToNot(BeEmpty(), "region is required for NewEKSClusterProvider")
 
@@ -88,8 +88,8 @@ func (k *EKSClusterProvider) Create(ctx context.Context) {
 			"m5.xlarge",
 		},
 	})
-	Expect(createClusterRes.Error).NotTo(HaveOccurred(), "Failed to create cluster using eksctl. Stderr: %s", createClusterRes.Stderr)
-	Expect(createClusterRes.ExitCode).To(Equal(0), "Creating cluster returned non-zero exit code. Stderr: %s", createClusterRes.Stderr)
+	Expect(createClusterRes.Error).NotTo(HaveOccurred(), "Failed to create cluster using eksctl with Kubernetes %s. Stderr: %s", eksVersion, createClusterRes.Stderr)
+	Expect(createClusterRes.ExitCode).To(Equal(0), "Creating cluster with Kubernetes %s returned non-zero exit code. Stderr: %s", eksVersion, createClusterRes.Stderr)
 
 	k.kubeconfigPath = tempFile.Name()
 }

@@ -83,7 +83,8 @@ var _ = SynchronizedBeforeSuite(
 		setupClusterResult = testenv.SetupTestCluster(ctx, testenv.SetupTestClusterInput{
 			E2EConfig:                   e2eConfig,
 			Scheme:                      e2e.InitScheme(),
-			KubernetesManagementVersion: e2eConfig.GetVariableOrEmpty(e2e.KubernetesManagementVersionChartUpgradeVar),
+			// The previous Rancher release, installed first, supports one Kubernetes minor less.
+			KubernetesManagementVersion: testenv.PreviousKubernetesMinor(e2eConfig.MustGetVariable(e2e.KubernetesVersionManagementVar)),
 			KubernetesVersion:           e2eConfig.GetVariableOrEmpty(e2e.KubernetesVersionChartUpgradeVar),
 		})
 
