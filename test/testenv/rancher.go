@@ -434,6 +434,8 @@ func deployNgrokIngress(ctx context.Context, input RancherDeployIngressInput) {
 
 	installFlags := opframework.Flags(
 		"--timeout", "5m",
+		// Pinned: chart 0.25+ moved credentials to ngrok.credentials.accessToken.
+		"--version", "0.24.2",
 		"--values", input.HelmExtraValuesPath,
 	)
 

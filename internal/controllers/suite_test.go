@@ -72,7 +72,12 @@ func setup() {
 	}
 
 	cfg = testEnv.Config
-	cl = testEnv.Client
+	// Use a direct (uncached) client so reads see prior writes immediately,
+	// which avoids asynchronous assertions (i.e. Eventually) around cache lag.
+	cl, err = client.New(cfg, client.Options{Scheme: testEnv.GetScheme()})
+	if err != nil {
+		panic(err)
+	}
 
 	go func() {
 		fmt.Println("Starting the manager")
