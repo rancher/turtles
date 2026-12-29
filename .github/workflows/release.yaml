@@ -140,7 +140,7 @@ jobs:
 
     - name: Install slsactl
       if: ${{ matrix.image-type == 'prime' }}
-      uses: rancherlabs/slsactl/actions/install-slsactl@dc7311093650ffbeab8bef6df96dd2626d6f80f2 # v0.1.56
+      uses: rancherlabs/slsactl/actions/install-slsactl@07022b331153529332174f54e28f4ed69da30faa # v0.1.57
 
     - name: Sign multi-platform image
       shell: bash
