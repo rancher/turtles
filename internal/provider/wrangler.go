@@ -35,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/selection"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -307,16 +308,16 @@ func addExtensionConfigService(object unstructured.Unstructured, services map[st
 // using the wrangler managed certificate of the Service each ExtensionConfig points to.
 // This replaces the CAPI runtime.cluster.x-k8s.io/inject-ca-from-secret annotation, which requires a "ca.crt" key
 // that wrangler managed secrets do not provide.
-func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provider *turtlesv1.CAPIProvider) (*controller.Result, error) {
+func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provider *turtlesv1.CAPIProvider) (ctrl.Result, error) {
 	log := log.FromContext(ctx)
 
 	if provider.Spec.Type != turtlesv1.RuntimeExtension {
-		return &controller.Result{}, nil
+		return ctrl.Result{}, nil
 	}
 
 	selector, err := getLabelSelector(provider)
 	if err != nil {
-		return &controller.Result{}, fmt.Errorf("getting selector: %w", err)
+		return ctrl.Result{}, fmt.Errorf("getting selector: %w", err)
 	}
 
 	extensionConfigList := &unstructured.UnstructuredList{}
@@ -327,8 +328,12 @@ func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provid
 	})
 
 	// ExtensionConfigs are cluster scoped, so they are only filtered by label.
+	// This list call is uncached because the client is configured to skip the cache
+	// for unstructured objects. If this call is changed to use a structured object,
+	// an explicitly uncached client should be used, to avoid missing extension configs
+	// until the next periodic informer sync.
 	if err := cl.List(ctx, extensionConfigList, selector); err != nil {
-		return &controller.Result{}, fmt.Errorf("listing ExtensionConfigs: %w", err)
+		return ctrl.Result{}, fmt.Errorf("listing ExtensionConfigs: %w", err)
 	}
 
 	for i := range extensionConfigList.Items {
@@ -346,7 +351,7 @@ func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provid
 
 		service := &corev1.Service{}
 		if err := cl.Get(ctx, client.ObjectKey{Namespace: serviceNamespace, Name: serviceName}, service); err != nil {
-			return &controller.Result{}, fmt.Errorf("getting Service %s/%s: %w", serviceNamespace, serviceName, err)
+			return ctrl.Result{}, fmt.Errorf("getting Service %s/%s: %w", serviceNamespace, serviceName, err)
 		}
 
 		secretName, found := service.GetAnnotations()[CertificateAnnotationKey]
@@ -359,10 +364,10 @@ func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provid
 			if apierrors.IsNotFound(err) {
 				log.Info("Waiting for wrangler to generate the ExtensionConfig certificate", "secretName", secretName)
 
-				return &controller.Result{RequeueAfter: 10 * time.Second}, nil
+				return ctrl.Result{RequeueAfter: 10 * time.Second}, nil
 			}
 
-			return &controller.Result{}, fmt.Errorf("getting Secret %s/%s: %w", serviceNamespace, secretName, err)
+			return ctrl.Result{}, fmt.Errorf("getting Secret %s/%s: %w", serviceNamespace, secretName, err)
 		}
 
 		caBundle := base64.StdEncoding.EncodeToString(secret.Data[corev1.TLSCertKey])
@@ -373,17 +378,17 @@ func InjectExtensionConfigCABundle(ctx context.Context, cl client.Client, provid
 		}
 
 		if err := unstructured.SetNestedField(extensionConfig.Object, caBundle, "spec", "clientConfig", "caBundle"); err != nil {
-			return &controller.Result{}, fmt.Errorf("setting caBundle: %w", err)
+			return ctrl.Result{}, fmt.Errorf("setting caBundle: %w", err)
 		}
 
 		if err := cl.Update(ctx, extensionConfig); err != nil {
-			return &controller.Result{}, fmt.Errorf("updating ExtensionConfig %s: %w", extensionConfig.GetName(), err)
+			return ctrl.Result{}, fmt.Errorf("updating ExtensionConfig %s: %w", extensionConfig.GetName(), err)
 		}
 
 		log.Info("Injected caBundle into ExtensionConfig", "extensionConfigName", extensionConfig.GetName())
 	}
 
-	return &controller.Result{}, nil
+	return ctrl.Result{}, nil
 }
 
 // CleanupCertManagerResources will delete all Certificate and Issuer resources associated with a CAPI provider.

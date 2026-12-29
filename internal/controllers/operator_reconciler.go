@@ -41,6 +41,7 @@ import (
 	clusterctlv1 "sigs.k8s.io/cluster-api/cmd/clusterctl/api/v1alpha3"
 	configclient "sigs.k8s.io/cluster-api/cmd/clusterctl/client/config"
 	"sigs.k8s.io/cluster-api/cmd/clusterctl/client/repository"
+	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
 
@@ -148,9 +149,7 @@ func (r *CAPIProviderReconciler) BuildWithManager(ctx context.Context, mgr ctrl.
 	}
 
 	if feature.Gates.Enabled(feature.NoCertManager) {
-		// injectExtensionConfigCABundle runs before ApplyFromCache, which completes the reconciliation once the
-		// provider is installed. The ExtensionConfig is picked up on the reconcile following the first install.
-		r.ReconcilePhases = append(r.ReconcilePhases, r.cleanupCertManagerResources, r.injectExtensionConfigCABundle)
+		r.ReconcilePhases = append(r.ReconcilePhases, r.cleanupCertManagerResources)
 	} else {
 		r.ReconcilePhases = append(r.ReconcilePhases, r.cleanupWranglerResources)
 	}
@@ -266,21 +265,35 @@ func newCoreProviderToProviderFuncMapForProviderList(cl client.Client) handler.M
 }
 
 // Reconcile wraps the upstream Reconcile method.
-func (r *CAPIProviderReconciler) Reconcile(ctx context.Context, provider *turtlesv1.CAPIProvider) (_ reconcile.Result, reterr error) {
-	if !controllerutil.ContainsFinalizer(provider, operatorv1.ProviderFinalizer) && provider.DeletionTimestamp.IsZero() {
-		patchHelper, err := patch.NewHelper(provider, r.Client)
+func (r *CAPIProviderReconciler) Reconcile(ctx context.Context, capiProvider *turtlesv1.CAPIProvider) (_ reconcile.Result, reterr error) {
+	if !controllerutil.ContainsFinalizer(capiProvider, operatorv1.ProviderFinalizer) && capiProvider.DeletionTimestamp.IsZero() {
+		patchHelper, err := patch.NewHelper(capiProvider, r.Client)
 		if err != nil {
 			return ctrl.Result{}, err
 		}
 
-		controllerutil.AddFinalizer(provider, operatorv1.ProviderFinalizer)
+		controllerutil.AddFinalizer(capiProvider, operatorv1.ProviderFinalizer)
 
-		return reconcile.Result{}, patchHelper.Patch(ctx, provider)
+		return reconcile.Result{}, patchHelper.Patch(ctx, capiProvider)
 	}
 
-	return r.GenericProviderReconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: client.ObjectKeyFromObject(provider),
+	result, err := r.GenericProviderReconciler.Reconcile(ctx, reconcile.Request{
+		NamespacedName: client.ObjectKeyFromObject(capiProvider),
 	})
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	if feature.Gates.Enabled(feature.NoCertManager) && capiProvider.DeletionTimestamp.IsZero() {
+		injectionResult, err := provider.InjectExtensionConfigCABundle(ctx, r.Client, capiProvider)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+
+		result = util.LowestNonZeroResult(result, injectionResult)
+	}
+
+	return result, nil
 }
 
 func (r *CAPIProviderReconciler) setProviderSpec(ctx context.Context) (*controller.Result, error) {
@@ -315,14 +328,6 @@ func (r *CAPIProviderReconciler) setConditions(_ context.Context) (*controller.R
 func (r *CAPIProviderReconciler) cleanupCertManagerResources(ctx context.Context) (*controller.Result, error) {
 	if capiProvider, ok := r.Provider.(*turtlesv1.CAPIProvider); ok {
 		return provider.CleanupCertManagerResources(ctx, r.Client, capiProvider)
-	}
-
-	return &controller.Result{}, nil
-}
-
-func (r *CAPIProviderReconciler) injectExtensionConfigCABundle(ctx context.Context) (*controller.Result, error) {
-	if capiProvider, ok := r.Provider.(*turtlesv1.CAPIProvider); ok {
-		return provider.InjectExtensionConfigCABundle(ctx, r.Client, capiProvider)
 	}
 
 	return &controller.Result{}, nil
