@@ -713,15 +713,13 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).To(Succeed())
 		Expect(conditions.IsTrue(capiCluster, clusterv1.ClusterControlPlaneAvailableCondition)).To(BeFalse())
 
-		Eventually(func(g Gomega) {
-			_, err := r.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: capiCluster.Namespace,
-					Name:      capiCluster.Name,
-				},
-			})
-			g.Expect(err).ToNot(HaveOccurred())
-			g.Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), &clusterv1.Cluster{}))).To(BeTrue())
-		}).Should(Succeed())
+		_, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), &clusterv1.Cluster{}))).To(BeTrue())
 	})
 })
