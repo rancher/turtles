@@ -40,7 +40,7 @@ provider references, including `CLUSTERCTL_VER` and its SHA256 in the
 `Makefile`.
 - Runs build, lint and unit test checks. For minor bumps that break
 compilation, it reads the upstream
-[provider migration guide](https://cluster-api.sigs.k8s.io/developer/providers/migrations/v1.13-to-v1.14.html)
+[provider migration guide](https://cluster-api.sigs.k8s.io/reference/releases/migrations/v1.14-to-v1.15.html)
 for the target version, fixes mechanical errors, and reports anything that
 needs a human decision.
 - Reports the changes and suggests a commit message.

@@ -378,7 +378,7 @@ providers:
 images:
   bootstrapKubeadm:
     repository: rancher/kubeadm-bootstrap-controller
-    tag: v1.14.4_turtles.7
+    tag: v1.15.1
   bootstrapRKE2:
     repository: rancher/cluster-api-provider-rke2-bootstrap
     tag: v0.27.4
@@ -387,7 +387,7 @@ images:
     tag: v0.6.0
   controlplaneKubeadm:
     repository: rancher/kubeadm-control-plane-controller
-    tag: v1.14.4_turtles.7
+    tag: v1.15.1
   controlplaneRKE2:
     repository: rancher/cluster-api-provider-rke2-controlplane
     tag: v0.27.4
