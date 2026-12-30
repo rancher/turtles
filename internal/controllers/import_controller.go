@@ -181,7 +181,8 @@ func (r *CAPIImportReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		errs = append(errs, fmt.Errorf("error reconciling cluster: %w", err))
 	}
 
-	if err := r.Client.Patch(ctx, capiCluster, patchBase); err != nil {
+	// The cluster is already gone if reconcile removed its last finalizer: there is nothing left to patch.
+	if err := r.Client.Patch(ctx, capiCluster, patchBase); client.IgnoreNotFound(err) != nil {
 		errs = append(errs, fmt.Errorf("failed to patch cluster: %w", err))
 	}
 
