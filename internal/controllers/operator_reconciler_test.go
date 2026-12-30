@@ -37,7 +37,7 @@ import (
 )
 
 const (
-	CAPIVersion = "v1.14.4"
+	CAPIVersion = "v1.15.1"
 )
 
 var _ = Describe("Provider sync", func() {
