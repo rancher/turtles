@@ -58,12 +58,12 @@ jobs:
             | yq '.entries.rancher[] | (.version | split("-") | .[0]) + " " + .created + " " + .version' \
             | grep " ${MINOR}[.-].*-head$" | sort -V | tail -1 | cut -d' ' -f3)
 
-          KUBERNETES_MANAGEMENT_VERSION=$(yq '.variables.KUBERNETES_MANAGEMENT_VERSION' test/e2e/config/operator.yaml)
+          KUBERNETES_VERSION_MANAGEMENT=$(./scripts/kubernetes-latest-patch.sh "$(yq '.variables.KUBERNETES_VERSION_MANAGEMENT' test/e2e/config/operator.yaml)")
 
-          echo "Rancher: ${RANCHER_VERSION} (${RANCHER_REPO_URL}), Kubernetes: ${KUBERNETES_MANAGEMENT_VERSION}"
+          echo "Rancher: ${RANCHER_VERSION} (${RANCHER_REPO_URL}), Kubernetes: ${KUBERNETES_VERSION_MANAGEMENT}"
           echo "RANCHER_REPO_URL=${RANCHER_REPO_URL}" >> "$GITHUB_ENV"
           echo "RANCHER_VERSION=${RANCHER_VERSION}" >> "$GITHUB_ENV"
-          echo "KUBERNETES_MANAGEMENT_VERSION=${KUBERNETES_MANAGEMENT_VERSION}" >> "$GITHUB_ENV"
+          echo "KUBERNETES_VERSION_MANAGEMENT=${KUBERNETES_VERSION_MANAGEMENT}" >> "$GITHUB_ENV"
 
       - name: Build docker image (${{ matrix.flavor }})
         run: make docker-build-${{ matrix.flavor }}
@@ -80,8 +80,8 @@ jobs:
 
       - name: Create kind cluster
         run: |
-          hack/tools/bin/kind build node-image --type release --image kindest/node:${{ env.KUBERNETES_MANAGEMENT_VERSION }} ${{ env.KUBERNETES_MANAGEMENT_VERSION }}
-          hack/tools/bin/kind create cluster --name kind --image kindest/node:${{ env.KUBERNETES_MANAGEMENT_VERSION }}
+          hack/tools/bin/kind build node-image --type release --image kindest/node:${{ env.KUBERNETES_VERSION_MANAGEMENT }} ${{ env.KUBERNETES_VERSION_MANAGEMENT }}
+          hack/tools/bin/kind create cluster --name kind --image kindest/node:${{ env.KUBERNETES_VERSION_MANAGEMENT }}
 
       - name: Display docker version
         run: docker version

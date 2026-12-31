@@ -181,6 +181,17 @@ The chart upgrade test installs the latest stable patch release of the previous 
 
 The Turtles `Chart.yaml` is located through `ROOT_DIR`, which is set by the `Makefile`. Set `TURTLES_CHART_METADATA_PATH` to override its location, or set `RANCHER_VERSION` to pin a specific Rancher version.
 
+### Management cluster Kubernetes version
+
+`KUBERNETES_VERSION_MANAGEMENT` sets the Kubernetes version of the management cluster, e.g. `v1.37`. It can be a minor or a full version (`v1.37.2`):
+
+- kind: a minor gets its latest patch, e.g. `v1.37` becomes `v1.37.4`. A full version is used as it is.
+- EKS: only the minor is used, EKS picks the patch.
+
+The chart upgrade tests start from the previous Rancher release, which supports one Kubernetes minor less. So their management cluster uses the minor before `KUBERNETES_VERSION_MANAGEMENT`, e.g. `v1.36`.
+
+The latest patch comes from `scripts/kubernetes-latest-patch.sh`, which you can also run on its own: `scripts/kubernetes-latest-patch.sh v1.37`.
+
 ## Artifacts collection
 
 To collect information of e2e failures we use `crust-gather` kubectl plugin installed via `krew`.

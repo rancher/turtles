@@ -56,11 +56,9 @@ type SetupTestClusterInput struct {
 	// ArtifactFolder is the folder where artifacts are stored.
 	ArtifactFolder string `env:"ARTIFACTS_FOLDER"`
 
-	// EKSManagementVersion is the EKS specific version to use for the management Cluster in EKS environment type.
-	EKSManagementVersion string `env:"EKS_MANAGEMENT_VERSION"`
-
-	// KubernetesVersion is the version of Kubernetes to use for the management Cluster.
-	KubernetesManagementVersion string `env:"KUBERNETES_MANAGEMENT_VERSION"`
+	// KubernetesManagementVersion is the version of Kubernetes to use for the management Cluster, on kind or EKS.
+	// It can be a minor (v1.37) or a full version (v1.37.2).
+	KubernetesManagementVersion string `env:"KUBERNETES_VERSION_MANAGEMENT"`
 
 	// KubernetesVersion is the version of Kubernetes to use for the downstream Clusters.
 	KubernetesVersion string `env:"KUBERNETES_VERSION"`
@@ -110,7 +108,7 @@ func SetupTestCluster(ctx context.Context, input SetupTestClusterInput) *SetupTe
 	}
 
 	By("Setting up the bootstrap cluster")
-	result.setupCluster(ctx, input.E2EConfig, input.Scheme, clusterName, input.UseExistingCluster, input.EKSManagementVersion, input.KubernetesManagementVersion, input.KubernetesVersion, input.CustomClusterProvider)
+	result.setupCluster(ctx, input.E2EConfig, input.Scheme, clusterName, input.UseExistingCluster, input.KubernetesManagementVersion, input.KubernetesVersion, input.CustomClusterProvider)
 
 	if input.UseExistingCluster {
 		return result
@@ -127,13 +125,13 @@ func SetupTestCluster(ctx context.Context, input SetupTestClusterInput) *SetupTe
 	return result
 }
 
-func (r *SetupTestClusterResult) setupCluster(ctx context.Context, config *clusterctl.E2EConfig, scheme *runtime.Scheme, clusterName string, useExistingCluster bool, eksManagementVersion string, kubernetesManagementVersion string, kubernetesDownstreamVersion string, customClusterProvider CustomClusterProvider) {
+func (r *SetupTestClusterResult) setupCluster(ctx context.Context, config *clusterctl.E2EConfig, scheme *runtime.Scheme, clusterName string, useExistingCluster bool, kubernetesManagementVersion string, kubernetesDownstreamVersion string, customClusterProvider CustomClusterProvider) {
 	var clusterProvider bootstrap.ClusterProvider
 	kubeconfigPath := ""
 
 	if !useExistingCluster {
 		Expect(customClusterProvider).ShouldNot(BeNil())
-		clusterProvider = customClusterProvider(ctx, config, clusterName, eksManagementVersion, kubernetesManagementVersion, kubernetesDownstreamVersion)
+		clusterProvider = customClusterProvider(ctx, config, clusterName, kubernetesManagementVersion, kubernetesDownstreamVersion)
 
 		Expect(clusterProvider).ToNot(BeNil(), "Failed to create a bootstrap cluster")
 

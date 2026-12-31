@@ -172,7 +172,7 @@ const (
 )
 
 const (
-	KubernetesManagementVersionVar = "KUBERNETES_MANAGEMENT_VERSION"
+	KubernetesVersionManagementVar = "KUBERNETES_VERSION_MANAGEMENT"
 
 	BootstrapClusterNameVar = "BOOTSTRAP_CLUSTER_NAME"
 
@@ -194,8 +194,7 @@ const (
 	SkipResourceCleanupVar = "SKIP_RESOURCE_CLEANUP"
 	SkipDeletionTestVar    = "SKIP_DELETION_TEST"
 
-	KubernetesManagementVersionChartUpgradeVar = "KUBERNETES_MANAGEMENT_VERSION_CHART_UPGRADE"
-	KubernetesVersionChartUpgradeVar           = "KUBERNETES_VERSION_CHART_UPGRADE"
+	KubernetesVersionChartUpgradeVar = "KUBERNETES_VERSION_CHART_UPGRADE"
 
 	RKE2V2ProvVersionVar  = "V2PROV_RKE2_KUBERNETES_VERSION"
 	RKE2InPlaceUpdatesVar = "RKE2_IN_PLACE_UPDATES"

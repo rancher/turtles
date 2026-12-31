@@ -34,12 +34,13 @@ import (
 )
 
 // CustomClusterProvider is a function type that represents a custom cluster provider.
-// It takes in a context, an E2EConfig, a cluster name, and a Kubernetes version as parameters.
+// It takes in a context, an E2EConfig, a cluster name, and the management and downstream Kubernetes versions.
 // It returns a bootstrap.ClusterProvider.
-type CustomClusterProvider func(ctx context.Context, config *clusterctl.E2EConfig, clusterName, eksManagementVersion string, kubernetesManagementVersion string, kubernetesDownstreamVersion string) bootstrap.ClusterProvider
+type CustomClusterProvider func(ctx context.Context, config *clusterctl.E2EConfig, clusterName, kubernetesManagementVersion string, kubernetesDownstreamVersion string) bootstrap.ClusterProvider
 
 // EKSBootstrapCluster is a function that creates a new EKS bootstrap cluster.
-func EKSBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clusterName, eksManagementVersion string, _ string, _ string) bootstrap.ClusterProvider {
+// Only the minor of kubernetesManagementVersion is used, EKS picks the patch.
+func EKSBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clusterName, kubernetesManagementVersion string, _ string) bootstrap.ClusterProvider {
 	By("Creating a new EKS bootstrap cluster")
 
 	region := config.Variables["KUBERNETES_MANAGEMENT_AWS_REGION"]
@@ -48,7 +49,7 @@ func EKSBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clus
 	eksCreateResult := &CreateEKSBootstrapClusterAndValidateImagesInputResult{}
 	CreateEKSBootstrapClusterAndValidateImages(ctx, CreateEKSBootstrapClusterAndValidateImagesInput{
 		Name:       clusterName,
-		Version:    eksManagementVersion,
+		Version:    kubernetesManagementVersion,
 		Region:     region,
 		NumWorkers: 1,
 		Images:     config.Images,
@@ -58,9 +59,12 @@ func EKSBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clus
 }
 
 // KindBootstrapCluster is a function that creates a new kind bootstrap cluster with extra port mappings. This is useful for forwarding requests from the host.
-func KindWithExtraPortMappingsBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clusterName, _ string, kubernetesManagementVersion string, kubernetesDownstreamVersion string) bootstrap.ClusterProvider {
+// A minor kubernetesManagementVersion (v1.37) gets its latest patch, a full version (v1.37.2) is used as it is.
+func KindWithExtraPortMappingsBootstrapCluster(ctx context.Context, config *clusterctl.E2EConfig, clusterName, kubernetesManagementVersion string, kubernetesDownstreamVersion string) bootstrap.ClusterProvider {
 
-	Expect(kubernetesManagementVersion).ShouldNot(BeEmpty(), "kubernetesManagementVersion is required")
+	Expect(kubernetesManagementVersion).ShouldNot(BeEmpty(), "kubernetesManagementVersion is required: set KUBERNETES_VERSION_MANAGEMENT")
+
+	kubernetesManagementVersion = KubernetesLatestPatch(ctx, kubernetesManagementVersion)
 
 	By(fmt.Sprintf("Building kindest/node:%s for management Cluster", kubernetesManagementVersion))
 	BuildKindImage(ctx, kubernetesManagementVersion)
@@ -114,12 +118,12 @@ func BuildKindImage(ctx context.Context, version string) {
 		})
 		if kindBuildImage.Error != nil || kindBuildImage.ExitCode != 0 {
 			// FIXME: https://github.com/rancher/turtles/issues/2449
-			GinkgoWriter.Printf("\nFailed to build kindest/node image\n")
+			GinkgoWriter.Printf("\nFailed to build kindest/node image for Kubernetes %s\n", version)
 			GinkgoWriter.Printf("kind build stdout: \n%s\n", string(kindBuildImage.Stdout))
 			GinkgoWriter.Printf("kind build stderr: \n%s\n", string(kindBuildImage.Stderr))
 			cleanBuildKindImageCache()
-			return fmt.Errorf("Failed to build kindest/node image. Exit Code: %d. Error: %w",
-				kindBuildImage.ExitCode, kindBuildImage.Error)
+			return fmt.Errorf("Failed to build kindest/node image for Kubernetes %s. Exit Code: %d. Error: %w",
+				version, kindBuildImage.ExitCode, kindBuildImage.Error)
 		}
 		return nil
 	}).WithPolling(5 * time.Minute).WithTimeout(30 * time.Minute).ShouldNot(HaveOccurred())
