@@ -27,6 +27,8 @@ const (
 	AgentTLSMode featuregate.Feature = "agent-tls-mode"
 
 	// UIPlugin if enabled Turtles will install and manage UIPlugin resource for CAPI UI.
+	// Deprecated: the UI plugin has been discontinued and the feature gate will soon be removed.
+	// NOTE: this is kept to prevent breaking helm upgrades without a deprecation notice.
 	UIPlugin featuregate.Feature = "ui-plugin"
 
 	// NoCertManager if enabled Turtles will remove cert-manager, including Certificate and Issuer.
@@ -51,10 +53,12 @@ func init() {
 
 // DefaultGates are the default settings for Turtles feature gates.
 var DefaultGates = map[featuregate.Feature]featuregate.FeatureSpec{
-	AgentTLSMode:              {Default: true, PreRelease: featuregate.Beta},
-	NoCertManager:             {Default: true, PreRelease: featuregate.Beta},
-	RancherCCTranslation:      {Default: true, PreRelease: featuregate.Beta},
-	UIPlugin:                  {Default: false, PreRelease: featuregate.Alpha},
+	AgentTLSMode:         {Default: true, PreRelease: featuregate.Beta},
+	NoCertManager:        {Default: true, PreRelease: featuregate.Beta},
+	RancherCCTranslation: {Default: true, PreRelease: featuregate.Beta},
+	// NOTE: set to be removed in a future release, after having been marked as deprecated.
+	// It currently does nothing, but doesn't fail if provided.
+	UIPlugin:                  {Default: false, PreRelease: featuregate.Deprecated},
 	UseRancherDefaultRegistry: {Default: true, PreRelease: featuregate.Beta},
 	FleetIntegration:          {Default: true, PreRelease: featuregate.Beta},
 }
