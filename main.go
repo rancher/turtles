@@ -285,21 +285,6 @@ func setupReconcilers(ctx context.Context, mgr ctrl.Manager) {
 		os.Exit(1)
 	}
 
-	if feature.Gates.Enabled(feature.UIPlugin) {
-		setupLog.Info("enabling UI installation controller")
-
-		if err := (&controllers.UIPluginReconciler{
-			Client:         mgr.GetClient(),
-			Scheme:         scheme,
-			UncachedClient: uncachedClient,
-		}).SetupWithManager(ctx, mgr, controller.Options{
-			MaxConcurrentReconciles: concurrencyNumber,
-		}); err != nil {
-			setupLog.Error(err, "unable to create UI Plugin controller")
-			os.Exit(1)
-		}
-	}
-
 	if feature.Gates.Enabled(feature.RancherCCTranslation) {
 		setupLog.Info("enabling Rancher Credential translation controller")
 
