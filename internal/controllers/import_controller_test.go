@@ -702,4 +702,24 @@ var _ = Describe("reconcile CAPI Cluster", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(rancherCluster), rancherCluster))).To(BeTrue())
 	})
+
+	It("should remove the finalizer when the CAPI cluster is deleted without a ready control plane", func() {
+		// an imported cluster: Turtles finalizer set
+		capiCluster.Finalizers = []string{managementv3.CapiClusterFinalizer}
+		Expect(cl.Create(ctx, capiCluster)).To(Succeed())
+
+		// CAPI deletes the control plane early in the cluster deletion, so ControlPlaneAvailable is not True
+		Expect(cl.Delete(ctx, capiCluster)).To(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), capiCluster)).To(Succeed())
+		Expect(conditions.IsTrue(capiCluster, clusterv1.ClusterControlPlaneAvailableCondition)).To(BeFalse())
+
+		_, err := r.Reconcile(ctx, reconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Namespace: capiCluster.Namespace,
+				Name:      capiCluster.Name,
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(capiCluster), &clusterv1.Cluster{}))).To(BeTrue())
+	})
 })
