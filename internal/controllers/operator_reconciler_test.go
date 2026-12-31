@@ -25,7 +25,11 @@ import (
 	turtlesv1 "github.com/rancher/turtles/api/v1alpha1"
 	"github.com/rancher/turtles/internal/provider"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/kubernetes/scheme"
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	runtimev1 "sigs.k8s.io/cluster-api/api/runtime/v1beta2"
+	clusterctlv1 "sigs.k8s.io/cluster-api/cmd/clusterctl/api/v1alpha3"
 
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -51,6 +55,7 @@ var _ = Describe("Provider sync", func() {
 		capiProviderCore    *turtlesv1.CAPIProvider
 		capiProviderAzure   *turtlesv1.CAPIProvider
 		capiProviderGCP     *turtlesv1.CAPIProvider
+		runtimeProvider     *turtlesv1.CAPIProvider
 		clusterctlconfig    *turtlesv1.ClusterctlConfig
 		setting             *managementv3.Setting
 	)
@@ -96,6 +101,11 @@ var _ = Describe("Provider sync", func() {
 		unknownCAPIProvider = capiProvider.DeepCopy()
 		unknownCAPIProvider.Name = "unknown-provider"
 		unknownCAPIProvider.Spec.Name = "unknown-provider"
+
+		runtimeProvider = capiProvider.DeepCopy()
+		runtimeProvider.Name = "ext"
+		runtimeProvider.Spec.Name = "ext"
+		runtimeProvider.Spec.Type = turtlesv1.RuntimeExtension
 
 		clusterctlconfig = &turtlesv1.ClusterctlConfig{
 			Name:      turtlesv1.ClusterctlConfigName,
@@ -411,4 +421,45 @@ var _ = Describe("Provider sync", func() {
 			g.Expect(origin).To(HaveField("Status.Phase", Equal(turtlesv1.Provisioning)))
 		}).Should(Succeed())
 	})
+
+	It("Should delete ExtensionConfig resources", func() {
+		origin := runtimeProvider.DeepCopy()
+		extensionConfig := runtimev1.ExtensionConfig{
+			Name: "ext",
+			Labels: map[string]string{
+				clusterv1.ProviderNameLabel:  origin.Spec.Type.ToName() + origin.Name,
+				clusterctlv1.ClusterctlLabel: "",
+			},
+		}
+
+		otherExtensionConfig := runtimev1.ExtensionConfig{
+			Name: "other-ext",
+			Labels: map[string]string{
+				clusterv1.ProviderNameLabel:  origin.Spec.Type.ToName() + origin.Name + "-other",
+				clusterctlv1.ClusterctlLabel: "",
+			},
+		}
+
+		fakeClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(
+			origin, setting, &extensionConfig, &otherExtensionConfig).Build()
+
+		r := &CAPIProviderReconciler{
+			Client: fakeClient,
+			GenericProviderReconciler: controller.GenericProviderReconciler{
+				Provider: origin,
+				Client:   fakeClient,
+			},
+		}
+
+		res, err := r.deleteExtensionConfigs(ctx)
+		Expect(err).To(Succeed())
+		Expect(res.IsZero()).To(BeTrue())
+
+		err = fakeClient.Get(ctx, client.ObjectKeyFromObject(&extensionConfig), &runtimev1.ExtensionConfig{})
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+
+		err = fakeClient.Get(ctx, client.ObjectKeyFromObject(&otherExtensionConfig), &runtimev1.ExtensionConfig{})
+		Expect(err).To(Succeed())
+	})
+
 })
